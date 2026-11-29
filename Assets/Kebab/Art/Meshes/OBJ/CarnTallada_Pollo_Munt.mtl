@@ -1,0 +1,9 @@
+# BRASA Kebab VR - Material Export
+newmtl SlicedChicken
+Ka 0.25 0.22 0.20
+Kd 1.00 1.00 1.00
+Ks 0.18 0.16 0.14
+Ns 32.0
+d 1.0
+illum 2
+map_Kd ../Textures/SlicedChicken.png
