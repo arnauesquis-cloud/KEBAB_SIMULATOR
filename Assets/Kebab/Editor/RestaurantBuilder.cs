@@ -29,6 +29,7 @@ namespace Brasa.Editor
             QuestProjectSetup.Configure();QuestProjectSetup.CreateRig();
             CreateCameras();
             EditorSceneManager.SaveScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene(),ScenePath);
+            SlicedMeatModels.PlaceSlicedMeatInRestaurantScene();
             EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
             AssetDatabase.SaveAssets();WriteReport();
             Debug.Log("BRASA_BUILD_OK: Original restaurant scene, editable prefabs and Quest settings saved.");
