@@ -28,6 +28,7 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
 using UnityEngine.XR.Interaction.Toolkit.Interactors.Visuals;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion;
+using UnityEngine.XR.Interaction.Toolkit.Locomotion.Climbing;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion.Comfort;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion.Gravity;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion.Movement;
@@ -42,8 +43,12 @@ namespace Brasa.Editor
     {
         public const int DefaultInteractionLayer = 0;
         public const int TeleportInteractionLayer = 1;
+        public const int RayGrabInteractionLayer = 2;
+        public const int SocketInteractionLayer = 3;
         public const int DefaultInteractionMask = 1 << DefaultInteractionLayer;
         public const int TeleportInteractionMask = 1 << TeleportInteractionLayer;
+        public const int RayGrabInteractionMask = 1 << RayGrabInteractionLayer;
+        public const int SocketInteractionMask = 1 << SocketInteractionLayer;
         public const string XriInputActionsPath = "Assets/Kebab/Input/XRI Default Input Actions.inputactions";
         public const string VignettePrefabPath = "Assets/Kebab/Art/TunnelingVignette/TunnelingVignette.prefab";
         public const string VignetteMatPath = "Assets/Kebab/Art/TunnelingVignette/TunnelingVignette.mat";
@@ -107,14 +112,27 @@ namespace Brasa.Editor
 
             var so = new SerializedObject(settingsObj);
             var layersProp = so.FindProperty("m_LayerNames");
-            if (layersProp != null && layersProp.isArray && layersProp.arraySize > TeleportInteractionLayer)
+            if (layersProp != null && layersProp.isArray && layersProp.arraySize > SocketInteractionLayer)
             {
-                var elem0 = layersProp.GetArrayElementAtIndex(DefaultInteractionLayer);
-                if (string.IsNullOrEmpty(elem0.stringValue)) elem0.stringValue = "Default";
-                var elem1 = layersProp.GetArrayElementAtIndex(TeleportInteractionLayer);
-                if (elem1.stringValue != "Teleport")
+                bool changed = false;
+                (int idx, string name)[] desired =
                 {
-                    elem1.stringValue = "Teleport";
+                    (DefaultInteractionLayer, "Default"),
+                    (TeleportInteractionLayer, "Teleport"),
+                    (RayGrabInteractionLayer, "RayGrab"),
+                    (SocketInteractionLayer, "SocketPiece")
+                };
+                foreach (var (idx, name) in desired)
+                {
+                    var elem = layersProp.GetArrayElementAtIndex(idx);
+                    if (elem.stringValue != name)
+                    {
+                        elem.stringValue = name;
+                        changed = true;
+                    }
+                }
+                if (changed)
+                {
                     so.ApplyModifiedPropertiesWithoutUndo();
                     EditorUtility.SetDirty(settingsObj);
                 }
@@ -252,6 +270,16 @@ namespace Brasa.Editor
                 if (stp) UnityEngine.Object.DestroyImmediate(stp);
                 var ctp = origin.GetComponent<ContinuousTurnProvider>();
                 if (ctp) UnityEngine.Object.DestroyImmediate(ctp);
+                var clp = origin.GetComponent<ClimbProvider>();
+                if (clp) UnityEngine.Object.DestroyImmediate(clp);
+                foreach (var h in new[] { leftHand, rightHand })
+                {
+                    if (!h) continue;
+                    var dRay = h.Find("Distance Grab Ray Interactor");
+                    if (dRay) UnityEngine.Object.DestroyImmediate(dRay.gameObject);
+                    var poke = h.Find("Poke Interactor");
+                    if (poke) UnityEngine.Object.DestroyImmediate(poke.gameObject);
+                }
                 if (origin.Camera)
                 {
                     var vig = origin.Camera.transform.Find("TunnelingVignette");
@@ -347,6 +375,134 @@ namespace Brasa.Editor
             {
                 ConfigureTunnelingVignette(origin.Camera.transform, continuousMove, snapTurn, continuousTurn);
             }
+
+            // 10. ClimbProvider per a l'ampliacio opcional d'escalada (ClimbInteractable)
+            var climbProvider = origin.GetComponent<ClimbProvider>();
+            if (!climbProvider) climbProvider = origin.gameObject.AddComponent<ClimbProvider>();
+            climbProvider.mediator = mediator;
+            EditorUtility.SetDirty(climbProvider);
+
+            // 11. Interactors d'interaccio avancada a les mans (XRRayInteractor de distancia per a Cub 2 / UI + XRPokeInteractor per al Canvas World Space)
+            ConfigureDistanceGrabRayInteractor(leftHand, "LeftHand", InteractorHandedness.Left, manager);
+            ConfigureDistanceGrabRayInteractor(rightHand, "RightHand", InteractorHandedness.Right, manager);
+            ConfigurePokeInteractor(leftHand, "LeftHand", InteractorHandedness.Left, manager);
+            ConfigurePokeInteractor(rightHand, "RightHand", InteractorHandedness.Right, manager);
+        }
+
+        static void ConfigureDistanceGrabRayInteractor(
+            Transform hand,
+            string handTag,
+            InteractorHandedness handedness,
+            XRInteractionManager manager)
+        {
+            if (!hand) return;
+            string objName = "Distance Grab Ray Interactor";
+            var existing = hand.Find(objName);
+            if (existing) UnityEngine.Object.DestroyImmediate(existing.gameObject);
+
+            var rayGo = new GameObject(objName);
+            rayGo.transform.SetParent(hand, false);
+            rayGo.transform.localPosition = new Vector3(0f, 0.008f, 0.045f);
+            rayGo.transform.localRotation = Quaternion.identity;
+
+            var lr = rayGo.AddComponent<LineRenderer>();
+            lr.useWorldSpace = true;
+            lr.widthMultiplier = 0.008f;
+            lr.numCapVertices = 4;
+            lr.shadowCastingMode = ShadowCastingMode.Off;
+            lr.receiveShadows = false;
+            var lineMat = AssetDatabase.LoadAssetAtPath<Material>(Root + "/Art/Materials/Ceramic ivory.mat")
+                          ?? Mat("Ceramic ivory", "#F3E9D4");
+            lr.sharedMaterial = lineMat;
+
+            var rayInteractor = rayGo.AddComponent<XRRayInteractor>();
+            rayInteractor.interactionManager = manager;
+            rayInteractor.handedness = handedness;
+            // Interactua amb la capa RayGrab (Cub 2, Cub 3 i Boto Virtual XRSimpleInteractable) i amb la UI World Space
+            rayInteractor.interactionLayers = RayGrabInteractionMask;
+            rayInteractor.lineType = XRRayInteractor.LineType.StraightLine;
+            rayInteractor.maxRaycastDistance = 8.0f;
+            rayInteractor.raycastMask = ~0;
+            rayInteractor.enableUIInteraction = true;
+            rayInteractor.useForceGrab = true;
+            rayInteractor.allowHoveredActivate = true;
+            rayInteractor.selectActionTrigger = XRBaseInputInteractor.InputTriggerType.StateChange;
+
+            var selectPerformed = new InputAction($"{handTag}RayGrabSelect", InputActionType.Button);
+            selectPerformed.AddBinding($"<XRController>{{{handTag}}}/gripPressed");
+            var selectValue = new InputAction($"{handTag}RayGrabSelectValue", InputActionType.Value, expectedControlType: "Axis");
+            selectValue.AddBinding($"<XRController>{{{handTag}}}/grip");
+            rayInteractor.selectInput.inputSourceMode = XRInputButtonReader.InputSourceMode.InputAction;
+            rayInteractor.selectInput.inputActionPerformed = selectPerformed;
+            rayInteractor.selectInput.inputActionValue = selectValue;
+
+            var actPerformed = new InputAction($"{handTag}RayGrabActivate", InputActionType.Button);
+            actPerformed.AddBinding($"<XRController>{{{handTag}}}/triggerPressed");
+            var actValue = new InputAction($"{handTag}RayGrabActivateValue", InputActionType.Value, expectedControlType: "Axis");
+            actValue.AddBinding($"<XRController>{{{handTag}}}/trigger");
+            rayInteractor.activateInput.inputSourceMode = XRInputButtonReader.InputSourceMode.InputAction;
+            rayInteractor.activateInput.inputActionPerformed = actPerformed;
+            rayInteractor.activateInput.inputActionValue = actValue;
+
+            var uiPressPerformed = new InputAction($"{handTag}RayUIPress", InputActionType.Button);
+            uiPressPerformed.AddBinding($"<XRController>{{{handTag}}}/triggerPressed");
+            var uiPressValue = new InputAction($"{handTag}RayUIPressValue", InputActionType.Value, expectedControlType: "Axis");
+            uiPressValue.AddBinding($"<XRController>{{{handTag}}}/trigger");
+            rayInteractor.uiPressInput.inputSourceMode = XRInputButtonReader.InputSourceMode.InputAction;
+            rayInteractor.uiPressInput.inputActionPerformed = uiPressPerformed;
+            rayInteractor.uiPressInput.inputActionValue = uiPressValue;
+
+            var lineVisual = rayGo.AddComponent<XRInteractorLineVisual>();
+            lineVisual.lineWidth = 0.008f;
+            lineVisual.overrideInteractorLineLength = true;
+            lineVisual.lineLength = 4.5f;
+
+            EditorUtility.SetDirty(rayInteractor);
+            EditorUtility.SetDirty(lineVisual);
+        }
+
+        static void ConfigurePokeInteractor(
+            Transform hand,
+            string handTag,
+            InteractorHandedness handedness,
+            XRInteractionManager manager)
+        {
+            if (!hand) return;
+            string objName = "Poke Interactor";
+            var existing = hand.Find(objName);
+            if (existing) UnityEngine.Object.DestroyImmediate(existing.gameObject);
+
+            var pokeGo = new GameObject(objName);
+            pokeGo.transform.SetParent(hand, false);
+            // Situat a la punta frontal del controlador / dit per premer botons per contacte
+            pokeGo.transform.localPosition = new Vector3(0f, 0.008f, 0.068f);
+            pokeGo.transform.localRotation = Quaternion.identity;
+
+            var attach = new GameObject("PokeAttachPoint").transform;
+            attach.SetParent(pokeGo.transform, false);
+            attach.localPosition = Vector3.zero;
+
+            // Esfera visual petita a la punta del Poke Interactor
+            var tipSphere = Cylinder("Punta Poke Visual", pokeGo.transform, Vector3.zero, 0.009f, 0.014f,
+                AssetDatabase.LoadAssetAtPath<Material>(Root + "/Art/Materials/Mustard shell.mat") ?? Mat("Mustard shell", "#DDA83F"), 12);
+            tipSphere.transform.localEulerAngles = new Vector3(90f, 0f, 0f);
+            foreach (var t in pokeGo.GetComponentsInChildren<Transform>(true))
+                GameObjectUtility.SetStaticEditorFlags(t.gameObject, 0);
+
+            var pokeInteractor = pokeGo.AddComponent<XRPokeInteractor>();
+            pokeInteractor.interactionManager = manager;
+            pokeInteractor.handedness = handedness;
+            pokeInteractor.attachTransform = attach;
+            pokeInteractor.interactionLayers = DefaultInteractionMask | RayGrabInteractionMask;
+            pokeInteractor.pokeDepth = 0.08f;
+            pokeInteractor.pokeWidth = 0.015f;
+            pokeInteractor.pokeSelectWidth = 0.025f;
+            pokeInteractor.pokeHoverRadius = 0.030f;
+            pokeInteractor.pokeInteractionOffset = 0.005f;
+            pokeInteractor.physicsLayerMask = ~0;
+            pokeInteractor.enableUIInteraction = true;
+
+            EditorUtility.SetDirty(pokeInteractor);
         }
 
         static void ConfigureTunnelingVignette(

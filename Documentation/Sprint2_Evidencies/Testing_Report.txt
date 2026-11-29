@@ -1,20 +1,12 @@
 ================================================================================
-ACTIVITAT PRACTICA: SISTEMES DE LOCOMOCIO EN REALITAT VIRTUAL (UNITY 6.3 + XRI 3)
-Projecte: BRASA - Kebab Restaurant VR | Autors: Arnau i Zoran
-Data d'execucio i verificacio: 2026-11-29 20:47
+ACTIVITATS PRACTIQUES VR: SISTEMES DE LOCOMOCIO I D'INTERACCIO AMB OBJECTES
+Projecte: BRASA - Kebab Restaurant VR | Autors: Arnau Esquis i Zoran
+Data d'execucio i verificacio: 2026-11-29 21:30
 ================================================================================
 [PASS] Restaurant.unity (Joc principal): Nomes Teletransport Oficial XRI actiu (1 TeleportationArea + 4 TeleportationAnchors). Sense moviment continu ni gir artificial.
-[PASS] 1. Escena 3D construida: 3 Plataformes (0.60m, 1.20m, 1.80m), 3 Rampes, 4 Obstacles, Porta HingeJoint i Trampoli Elastic.
-[PASS] 2. LocomotionMediator + XRBodyTransformer + CharacterController (h=1,6m, r=0,24m) + GravityProvider actius.
-[PASS] 3. ContinuousMoveProvider configurat (moveSpeed=2,65 m/s, forwardSource=Main Camera, enableStrafe=True).
-[PASS] 4. TunnelingVignetteController vinculat a Main Camera (apertureSize=0,62, feathering=0,24, providers=3).
-[PASS] 5. SnapTurnProvider actiu per defecte (turnAmount=45°, debounceTime=0,45s) i ContinuousTurnProvider configurat (60°/s, enabled=False per evitar doble gir simultani).
-[PASS] 6. TeleportationProvider + 2 XRRayInteractors (LineType=ProjectileCurve, InteractionLayerMask='Teleport') + 4 TeleportationAreas + 4 TeleportationAnchors.
-[PASS] Prova Moviment Continu + Rampa + Vinyeta: CharacterController puja Rampa 01 fins a y=0,60 m amb TunnelingVignette activa (aperture=0.56).
-[PASS] Prova Gir per intervals (SnapTurnProvider): Rotacio discreta verificada (0° -> 45°, increment=45°, debounce=0,45s).
-[PASS] Prova Gir continu (ContinuousTurnProvider): Velocitat angular configurada a 60°/s (alternable a l'Inspector).
-[PASS] Prova TeleportationAnchor: Jugador teletransportat a 'TeleportationAnchor 02 · Plataforma Alta Mirador (1.80 m)' pos=(0,00, 1,81, 4,60) amb orientacio predeterminada yaw=180°.
-[PASS] Prova Bloqueig Teleport: Superficies sense TeleportationArea/Anchor o fora de la capa 'Teleport' (mask=2) rebutjades correctament.
-[PASS] Prova Porta HingeJoint: La fulla rota fisicament sobre l'eix de frontissa fins a -46,5° dins dels limits [-95°, 95°].
-[PASS] Prova Trampoli / Plataforma Elastica: S'activa al contacte amb el jugador i l'impulsa fins a y=2,54 m (acces a Plataforma Alta 1.80 m).
-[PASS] Prova Grab & Drop (XRGrabInteractable): 'Pa pita · Grab' i racions 3D de carn tallada de Pollo/Carne agafables; reposa sobre Taula Desti a y=0,92 m.
+[PASS] LOCOMOCIO 1-4: 3 Plataformes, 3 Rampes, 4 Obstacles, Porta HingeJoint, Trampoli Elastic, ContinuousMove (2,65 m/s) + TunnelingVignette, SnapTurn (45°), ContinuousTurn (60°/s), 4 TeleportationAreas i 4 TeleportationAnchors.
+[PASS] INTERACCIO 2 (3 Cubs XRGrabInteractable): Cub 1 (Direct/Instantaneous, mask=Default), Cub 2 (Ray/Kinematic, mask=RayGrab) i Cub 3 (Visual/VelocityTracking + Throw, impacta bitlles desplaçant-les 0,39 m).
+[PASS] INTERACCIO 3 (XRSimpleInteractable): Boto Virtual activat (esdeveniments Hover/Select/Activate), encenent 'Llum Escena · PointLight' (intensity=2,8).
+[PASS] INTERACCIO 4 (XRPokeInteractor + Canvas World Space): Boto UI premut per contacte directe sense raig (TrackedDeviceGraphicRaycaster + XRUIInputModule), canviant el color del Totem i actualitzant el text UI.
+[PASS] INTERACCIO 5 (XRSocketInteractor): 'Peca Encaix' encaixada al 'SocketAttachTransform' pos=(1,33, 1,00, -3,85) amb InteractionLayerMask='SocketPiece'.
+[PASS] INTERACCIO 6 (Ampliacions Opcionals): 1) Manipulacio amb dues mans (SelectMode=Multiple + XRGeneralGrabTransformer amb Two-Handed Scaling 0.5x..2.2x), 2) Palanca restringida a 1 eix (HingeJoint [-45°, 45°]), 3) Escala amb 4 ClimbInteractables + ClimbProvider, 4) UI World Space amb Raig + Esdeveniments Hover/Select/Activate.
