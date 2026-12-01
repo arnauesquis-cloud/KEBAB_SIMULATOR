@@ -2,14 +2,17 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using Brasa.Online;
 using Unity.Netcode;
+using Unity.Netcode.Components;
 using Unity.Netcode.Transports.UTP;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using UnityEngine.XR.Interaction.Toolkit.UI;
@@ -26,6 +29,7 @@ namespace Brasa.Editor
     {
         public const string ScenePath = "Assets/Kebab/Scenes/Testing_Online.unity";
         const string PrefabDir = Root + "/Prefabs/Network";
+        const string AvatarPrefabPath = PrefabDir + "/NetworkPlayerAvatar.prefab";
         const string ManagerPrefabPath = PrefabDir + "/NetworkManager.prefab";
         const string PanelPrefabPath = PrefabDir + "/NetworkMenuPanel.prefab";
         const string PrefabListPath = PrefabDir + "/DefaultNetworkPrefabs.asset";
@@ -43,7 +47,7 @@ namespace Brasa.Editor
         public static void BuildScene()
         {
             if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-            var managerPrefab = BuildManagerPrefab();
+            var managerPrefab = BuildManagerPrefab(BuildAvatarPrefab());
             var panelPrefab = BuildPanelPrefab();
 
             // Obrim Testing i la desem amb un altre nom abans de tocar res: l'original no canvia.
@@ -70,7 +74,103 @@ namespace Brasa.Editor
 
         // ---------------------------------------------------------------- prefabs
 
-        static GameObject BuildManagerPrefab()
+        // Avatar lleuger: un sol NetworkObject i tres NetworkTransform (cap i mans). L'arrel no es mou mai.
+        static GameObject BuildAvatarPrefab()
+        {
+            var go = new GameObject("NetworkPlayerAvatar");
+            try
+            {
+                go.AddComponent<NetworkObject>();
+                var avatar = go.AddComponent<NetworkAvatar>();
+                avatar.head = AvatarPart("Cap", go.transform);
+                avatar.leftHand = AvatarPart("Ma esquerra", go.transform);
+                avatar.rightHand = AvatarPart("Ma dreta", go.transform);
+
+                var skin = AvatarMaterial("Avatar online", "#DDA83F");
+                var dark = AvatarMaterial("Avatar online visor", "#263333");
+                var tinted = new List<Renderer>();
+                tinted.Add(AvatarShape(PrimitiveType.Sphere, avatar.head.transform, new Vector3(0f, -.02f, -.07f), new Vector3(.19f, .25f, .22f), skin));
+                AvatarShape(PrimitiveType.Cube, avatar.head.transform, new Vector3(0f, 0f, .03f), new Vector3(.18f, .09f, .07f), dark); // visor: marca cap on mira
+                foreach (var (hand, side) in new[] { (avatar.leftHand, 1f), (avatar.rightHand, -1f) })
+                {
+                    tinted.Add(AvatarShape(PrimitiveType.Cube, hand.transform, Vector3.zero, new Vector3(.08f, .03f, .09f), skin));
+                    tinted.Add(AvatarShape(PrimitiveType.Cube, hand.transform, new Vector3(0f, 0f, .075f), new Vector3(.07f, .022f, .06f), skin));
+                    tinted.Add(AvatarShape(PrimitiveType.Cube, hand.transform, new Vector3(side * .05f, 0f, .02f), new Vector3(.025f, .022f, .06f), skin)); // polze
+                }
+                avatar.tinted = tinted.ToArray();
+                PrefabUtility.SaveAsPrefabAsset(go, AvatarPrefabPath);
+                return SaveNetworkHash(AvatarPrefabPath);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(go); }
+        }
+
+        // NGO identifica cada prefab amb un hash del seu GUID, que calcula a NetworkObject.OnValidate. En crear el prefab per codi
+        // encara no te GUID i el hash es desa com a 0: cal tornar-lo a carregar, recalcular-lo i desar-lo.
+        static GameObject SaveNetworkHash(string path)
+        {
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            var networkObject = prefab.GetComponent<NetworkObject>();
+            RecalculateHash(networkObject);
+            PrefabUtility.SavePrefabAsset(prefab);
+            if (NetworkHash(networkObject) == 0) throw new Exception("GlobalObjectIdHash = 0 a " + path);
+            return prefab;
+        }
+
+        // OnValidate es intern d'NGO, per aixo s'hi arriba per reflexio. Si una versio futura el treu, fallara aqui i no en plena partida.
+        static void RecalculateHash(NetworkObject networkObject)
+        {
+            typeof(NetworkObject).GetMethod("OnValidate", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(networkObject, null);
+            EditorUtility.SetDirty(networkObject);
+        }
+
+        static uint NetworkHash(NetworkObject networkObject) =>
+            new SerializedObject(networkObject).FindProperty("GlobalObjectIdHash").uintValue;
+
+        static NetworkTransform AvatarPart(string name, Transform parent)
+        {
+            var part = new GameObject(name);
+            part.transform.SetParent(parent, false);
+            var sync = part.AddComponent<NetworkTransform>();
+            sync.AuthorityMode = NetworkTransform.AuthorityModes.Owner; // cadascu mana sobre el seu avatar
+            sync.SyncScaleX = sync.SyncScaleY = sync.SyncScaleZ = false;
+            sync.Interpolate = true;
+            // Menys dades: posicio en 16 bits i rotacio comprimida. L'error (mil·limetres) no es nota en un avatar.
+            sync.UseHalfFloatPrecision = true;
+            sync.UseQuaternionSynchronization = true;
+            sync.UseQuaternionCompression = true;
+            sync.PositionThreshold = .002f;
+            sync.RotAngleThreshold = .5f;
+            return sync;
+        }
+
+        static Renderer AvatarShape(PrimitiveType type, Transform parent, Vector3 position, Vector3 scale, Material material)
+        {
+            var shape = GameObject.CreatePrimitive(type);
+            // Sense collider: l'avatar d'un altre jugador no ha d'empenyer objectes ni bloquejar el raig.
+            UnityEngine.Object.DestroyImmediate(shape.GetComponent<Collider>());
+            shape.transform.SetParent(parent, false);
+            shape.transform.localPosition = position;
+            shape.transform.localScale = scale;
+            var renderer = shape.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            return renderer;
+        }
+
+        static Material AvatarMaterial(string name, string color)
+        {
+            string path = Root + "/Art/Materials/" + name + ".mat";
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material) return material;
+            material = new Material(Shader.Find("Universal Render Pipeline/Simple Lit")) { name = name, enableInstancing = true };
+            material.SetColor("_BaseColor", Hex(color));
+            AssetDatabase.CreateAsset(material, path);
+            return material;
+        }
+
+        static GameObject BuildManagerPrefab(GameObject avatarPrefab)
         {
             var go = new GameObject("NetworkManager");
             try
@@ -80,6 +180,7 @@ namespace Brasa.Editor
                 manager.NetworkConfig = new NetworkConfig
                 {
                     NetworkTransport = transport,
+                    PlayerPrefab = avatarPrefab, // NGO en crea un per a cada jugador que entra
                     ProtocolVersion = ProtocolVersion,
                     TickRate = TickRate,
                     ConnectionApproval = true,   // limit de jugadors, a NetworkSession.Approve

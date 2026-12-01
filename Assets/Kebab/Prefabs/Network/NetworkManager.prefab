@@ -81,7 +81,7 @@ MonoBehaviour:
   NetworkConfig:
     ProtocolVersion: 1
     NetworkTransport: {fileID: 5122748125889197956}
-    PlayerPrefab: {fileID: 0}
+    PlayerPrefab: {fileID: 6303244302875165080, guid: 18826ae3bc6422b4087a9c30ffd9304a, type: 3}
     Prefabs:
       NetworkPrefabsLists:
       - {fileID: 11400000, guid: 87a2e4e38525f3a40ad4e1fa99fe1152, type: 2}
