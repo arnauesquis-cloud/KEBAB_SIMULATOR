@@ -10,16 +10,25 @@ using InputDevice = UnityEngine.XR.InputDevice;
 namespace Brasa
 {
     /// <summary>
-    /// Moviment VR d'apuntar i teletransportar-se per a Meta Quest / OpenXR.
-    /// Mantén el joystick cap endavant (o el gallet si no estàs agafant cap objecte) per apuntar a terra;
-    /// en deixar anar sobre un punt vàlid, el jugador es mou fins allà.
+    /// Moviment VR d'apuntar i teletransportar-se amb UNA SOLA MÀ (per defecte la mà esquerra)
+    /// per a Meta Quest / OpenXR, deixant l'altra mà lliure per agafar objectes i tallar kebab.
     /// </summary>
     public sealed class PointTeleportLocomotion : MonoBehaviour
     {
+        public enum TeleportHand
+        {
+            LeftHand = 0,
+            RightHand = 1
+        }
+
         [Header("Referències del Rig VR")]
         public XROrigin origin;
         public Transform leftController;
         public Transform rightController;
+
+        [Header("Mà de teletransport (només 1 mà)")]
+        // Només aquesta mà pot apuntar i teletransportar-se; l'altra mà no activa mai el teletransport.
+        public TeleportHand teleportHand = TeleportHand.LeftHand;
 
         [Header("Materials visuals de l'arc i la diana")]
         public Material validArcMaterial;
@@ -47,7 +56,7 @@ namespace Brasa
         private InputAction leftStickAction;
         private InputAction rightStickAction;
 
-        private int activeHand = -1; // -1 = cap, 0 = esquerra, 1 = dreta
+        private bool isAiming;
         private bool hasValidTarget;
         private Vector3 currentTargetPoint;
         private Vector3[] arcPoints;
@@ -78,7 +87,7 @@ namespace Brasa
             rightTriggerAction?.Disable();
             leftStickAction?.Disable();
             rightStickAction?.Disable();
-            activeHand = -1;
+            isAiming = false;
             hasValidTarget = false;
             SetVisualsVisible(false);
         }
@@ -107,7 +116,7 @@ namespace Brasa
             if (rightController) rightInteractor = rightController.GetComponent<XRBaseInteractor>();
         }
 
-        // Configura les accions d'entrada per llegir el gallet i el joystick de cada comandament.
+        // Configura les accions d'entrada per llegir el gallet i el joystick.
         private void SetupInputActions()
         {
             leftTriggerAction = new InputAction("LeftTeleportTrigger", InputActionType.Value);
@@ -190,29 +199,33 @@ namespace Brasa
         {
             if (!origin) return;
 
-            GetHandInput(0, out bool leftPressed, out bool leftReleased, out bool leftCancelled);
-            GetHandInput(1, out bool rightPressed, out bool rightReleased, out bool rightCancelled);
-
-            // Detecta quina mà comença a apuntar per teletransportar-se.
-            if (activeHand == -1)
+            // Només llegeix l'entrada de l'única mà assignada al teletransport (per defecte LeftHand).
+            int handIndex = teleportHand == TeleportHand.LeftHand ? 0 : 1;
+            Transform handTransform = handIndex == 0 ? leftController : rightController;
+            if (!handTransform)
             {
-                if (rightPressed && rightController) activeHand = 1;
-                else if (leftPressed && leftController) activeHand = 0;
+                isAiming = false;
+                hasValidTarget = false;
+                SetVisualsVisible(false);
+                return;
             }
 
-            if (activeHand == -1)
+            GetHandInput(handIndex, out bool pressed, out bool released, out bool cancelled);
+
+            if (!isAiming)
+            {
+                if (pressed) isAiming = true;
+            }
+
+            if (!isAiming)
             {
                 SetVisualsVisible(false);
                 return;
             }
 
-            Transform handTransform = activeHand == 1 ? rightController : leftController;
-            bool released = activeHand == 1 ? rightReleased : leftReleased;
-            bool cancelled = activeHand == 1 ? rightCancelled : leftCancelled;
-
-            if (!handTransform || cancelled)
+            if (cancelled)
             {
-                activeHand = -1;
+                isAiming = false;
                 hasValidTarget = false;
                 SetVisualsVisible(false);
                 return;
@@ -227,13 +240,13 @@ namespace Brasa
                 {
                     TeleportTo(currentTargetPoint);
                 }
-                activeHand = -1;
+                isAiming = false;
                 hasValidTarget = false;
                 SetVisualsVisible(false);
             }
         }
 
-        // Llegeix joystick i gallet; evita usar el gallet per teletransportar si la mà està agafant un objecte.
+        // Llegeix joystick i gallet de la mà de teletransport; evita usar el gallet si està agafant un objecte.
         private void GetHandInput(int handIndex, out bool pressed, out bool released, out bool cancelled)
         {
             XRNode node = handIndex == 0 ? XRNode.LeftHand : XRNode.RightHand;

@@ -12,10 +12,12 @@ using UnityEditor.XR.Management.Metadata;
 using UnityEditor.XR.OpenXR;
 using UnityEditor.XR.OpenXR.Features;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.XR;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.UI;
 using UnityEngine.XR.Management;
 using UnityEngine.XR.OpenXR;
 using UnityEngine.XR.OpenXR.Features;
@@ -34,6 +36,7 @@ using UnityEngine.XR.Interaction.Toolkit.Locomotion.Gravity;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion.Movement;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion.Teleportation;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion.Turning;
+using UnityEngine.XR.Interaction.Toolkit.UI;
 using Unity.XR.CoreUtils;
 using static Brasa.Editor.RestaurantGeometry;
 
@@ -169,19 +172,281 @@ namespace Brasa.Editor
             {
                 var controller=Group(hand,offset);Track(controller.gameObject,$"<XRController>{{{hand}}}/devicePosition",$"<XRController>{{{hand}}}/deviceRotation",$"<XRController>{{{hand}}}/trackingState");
                 if(hand=="LeftHand")leftHand=controller;else rightHand=controller;
-                var model=Group("Model controlador",controller);
-                var shell=Mat("Controller pearl","#DAD9D2",.05f,.3f);var dark=Mat("Controller charcoal","#343A3C");
-                Lathe("Empunyadura",model,new(0,-.035f,0),new[]{new Vector2(.018f,-.07f),new Vector2(.026f,-.01f),new Vector2(.028f,.025f)},shell,20,true,"ControllerGrip");
-                Box("Capçal",model,new(0,.012f,.012f),new(.075f,.032f,.065f),shell,.014f);
-                Cylinder("Joystick",model,new(-.013f,.035f,.012f),.008f,.012f,dark,12);
-                foreach(var t in model.GetComponentsInChildren<Transform>())GameObjectUtility.SetStaticEditorFlags(t.gameObject,0);
-                var visibility=controller.gameObject.AddComponent<Brasa.TrackedControllerVisual>();visibility.model=model.gameObject;visibility.node=hand=="LeftHand"?UnityEngine.XR.XRNode.LeftHand:UnityEngine.XR.XRNode.RightHand;model.gameObject.SetActive(false);
             }
 
             // Configura nomes el teletransport oficial XRI i els interactors de Grab (sense moviment continu ni gir artificial)
             ConfigureOfficialXRLocomotion(origin, leftHand, rightHand, includeContinuousMoveTurnAndVignette: false);
             AttachXRGrabInteractors(origin,leftHand,rightHand);
+            RebuildControllerAndHandVisuals(origin, leftHand, rightHand);
             PrefabUtility.SaveAsPrefabAsset(rig.gameObject,Root+"/Prefabs/Quest3TrackingRig.prefab");
+        }
+
+        /// <summary>
+        /// Reconstrueix els models 3D dels mandos Meta Quest 3 (ben orientats a la posicio OpenXR Grip Pose,
+        /// amb empunyadura inclinada, placa negra superior, joystick, botons A/B o X/Y, trigger i grip)
+        /// i els models 3D de les mans VR (palmell, puny, 4 dits articulats i polze) i connecta el
+        /// component HandControllerModeSwitcher per canviar de Mando a Ma dins del joc.
+        /// </summary>
+        public static Brasa.HandControllerModeSwitcher RebuildControllerAndHandVisuals(XROrigin origin, Transform leftHand, Transform rightHand)
+        {
+            leftHand = leftHand ? leftHand : origin.transform.Find("Camera Offset/LeftHand");
+            rightHand = rightHand ? rightHand : origin.transform.Find("Camera Offset/RightHand");
+
+            var shellMat   = Mat("Controller pearl", "#E5E4DF", 0.06f, 0.35f);
+            var darkMat    = Mat("Controller charcoal", "#23282B", 0.12f, 0.32f);
+            var btnMat     = Mat("Controller button", "#15181A", 0.15f, 0.45f);
+            var accentMat  = Mat("Controller accent", "#C5C7C4", 0.2f, 0.5f);
+            var skinMat    = Mat("VR hand skin", "#DFB495", 0.0f, 0.18f);
+            var cuffMat    = AssetDatabase.LoadAssetAtPath<Material>(Root + "/Art/Materials/Enamel oxblood.mat") ?? Mat("Enamel oxblood", "#84383F", 0.1f, 0.32f);
+            var trimMat    = AssetDatabase.LoadAssetAtPath<Material>(Root + "/Art/Materials/Powder coated charcoal.mat") ?? Mat("Powder coated charcoal", "#263333", 0.25f, 0.3f);
+
+            Brasa.TrackedControllerVisual leftVis = null;
+            Brasa.TrackedControllerVisual rightVis = null;
+
+            foreach (var (handT, isLeft) in new[] { (leftHand, true), (rightHand, false) })
+            {
+                if (!handT) continue;
+                float side = isLeft ? -1f : 1f; // -1 esquerra, +1 dreta
+
+                foreach (var oldName in new[] { "Model controlador", "Model ma VR" })
+                {
+                    var old = handT.Find(oldName);
+                    if (old) UnityEngine.Object.DestroyImmediate(old.gameObject);
+                }
+
+                // -----------------------------------------------------------------
+                // 1. MODEL MANDO META QUEST 3 / 3S TOUCH PLUS (ben rotat en OpenXR)
+                // En OpenXR Grip Pose: +Z = endavant (gallet), +Y = amunt (placa), +X = dreta
+                // -----------------------------------------------------------------
+                var ctrlRoot = Group("Model controlador", handT, Vector3.zero);
+
+                // Empunyadura ergonomica inclinada cap avall i enrere (+26 graus en X)
+                var gripPivot = Group("Empunyadura Pivot", ctrlRoot, new Vector3(0f, -0.028f, -0.014f));
+                gripPivot.localEulerAngles = new Vector3(26f, 0f, -side * 5f);
+                Lathe("Empunyadura Q3", gripPivot, Vector3.zero, new[]
+                {
+                    new Vector2(0.015f, -0.068f),
+                    new Vector2(0.019f, -0.042f),
+                    new Vector2(0.022f, -0.008f),
+                    new Vector2(0.024f,  0.024f),
+                    new Vector2(0.020f,  0.040f)
+                }, shellMat, 22, true, "Quest3Grip");
+
+                // Boto Grip lateral interior (dit del mig)
+                var gripBtn = Box("Boto Grip", gripPivot, new Vector3(-side * 0.019f, 0.004f, 0.006f), new Vector3(0.010f, 0.028f, 0.016f), darkMat, 0.004f);
+                gripBtn.transform.localEulerAngles = new Vector3(0f, 0f, side * 10f);
+
+                // Gallet frontal (Index Trigger) mirant cap endavant (+Z)
+                var triggerPivot = Group("Gallet Trigger", ctrlRoot, new Vector3(0f, -0.010f, 0.024f));
+                triggerPivot.localEulerAngles = new Vector3(32f, 0f, 0f);
+                Box("Trigger Palanca", triggerPivot, Vector3.zero, new Vector3(0.018f, 0.028f, 0.012f), darkMat, 0.005f);
+
+                // Capcal superior Touch Plus inclinat cap als ulls de l'usuari (-20 graus en X)
+                var headPivot = Group("Capcal Q3", ctrlRoot, new Vector3(side * 0.004f, 0.022f, 0.018f));
+                headPivot.localEulerAngles = new Vector3(-20f, 0f, -side * 6f);
+
+                // Carcassa blanca arrodonida + placa negra superior
+                Box("Carcassa Capcal", headPivot, new Vector3(0f, -0.006f, 0f), new Vector3(0.068f, 0.026f, 0.072f), shellMat, 0.012f);
+                Cylinder("Placa Superior Negra", headPivot, new Vector3(0f, 0.008f, 0.002f), 0.031f, 0.005f, darkMat, 24);
+
+                // Joystick (costat interior del polze)
+                Cylinder("Base Joystick", headPivot, new Vector3(-side * 0.011f, 0.013f, 0.008f), 0.005f, 0.009f, btnMat, 14);
+                Cylinder("Capcal Joystick", headPivot, new Vector3(-side * 0.011f, 0.019f, 0.008f), 0.0095f, 0.004f, btnMat, 16);
+
+                // Dos botons principals (A/B a la dreta, X/Y a l'esquerra)
+                Cylinder("Boto Primari A_X", headPivot, new Vector3(side * 0.012f, 0.012f, -0.005f), 0.0055f, 0.005f, accentMat, 14);
+                Cylinder("Boto Secundari B_Y", headPivot, new Vector3(side * 0.017f, 0.012f, 0.009f), 0.0055f, 0.005f, btnMat, 14);
+
+                // Boto Menu / Meta
+                Cylinder("Boto Menu", headPivot, new Vector3(-side * 0.005f, 0.0115f, -0.014f), 0.0042f, 0.003f, btnMat, 12);
+
+                foreach (var t in ctrlRoot.GetComponentsInChildren<Transform>(true))
+                    GameObjectUtility.SetStaticEditorFlags(t.gameObject, 0);
+
+                // -----------------------------------------------------------------
+                // 2. MODEL MA VR 3D (orientacio natural de presa OpenXR + dits articulats)
+                // -side * 62 graus en Z posa el palmell cap endins i el polze a dalt (+Y)
+                // -----------------------------------------------------------------
+                var handRoot = Group("Model ma VR", handT, new Vector3(0f, 0f, 0.010f));
+                handRoot.localEulerAngles = new Vector3(10f, 0f, -side * 62f);
+
+                // Puny / maniga uniforme BRASA al canell
+                Box("Maniga Uniforme", handRoot, new Vector3(0f, 0f, -0.088f), new Vector3(0.068f, 0.044f, 0.048f), cuffMat, 0.016f);
+                Box("Vora Puny", handRoot, new Vector3(0f, 0f, -0.062f), new Vector3(0.064f, 0.040f, 0.012f), trimMat, 0.005f);
+
+                // Palmell arrodonit
+                Box("Palmell", handRoot, new Vector3(0f, 0f, -0.012f), new Vector3(0.076f, 0.024f, 0.084f), skinMat, 0.010f);
+
+                // 4 dits articulats amb pivot als artells (Index, Mig, Anular, Petit)
+                var fingerPivots = new Transform[4];
+                float[] xOffsets = { -side * 0.026f, -side * 0.008f, side * 0.010f, side * 0.027f };
+                float[] lengths  = { 0.066f, 0.074f, 0.068f, 0.054f };
+                float[] widths   = { 0.015f, 0.0155f, 0.0145f, 0.013f };
+                string[] fNames  = { "Dit Index", "Dit Mig", "Dit Anular", "Dit Petit" };
+
+                for (int i = 0; i < 4; i++)
+                {
+                    var pivot = Group(fNames[i] + " Pivot", handRoot, new Vector3(xOffsets[i], 0.001f, 0.028f));
+                    // Lleugera curvatura natural en repos
+                    pivot.localEulerAngles = new Vector3(12f, 0f, 0f);
+                    float len = lengths[i];
+                    float w = widths[i];
+                    Box(fNames[i] + " Falange1", pivot, new Vector3(0f, 0f, len * 0.28f), new Vector3(w, w * 0.92f, len * 0.56f), skinMat, w * 0.38f);
+                    var tip = Box(fNames[i] + " Falange2", pivot, new Vector3(0f, -0.004f, len * 0.72f), new Vector3(w * 0.9f, w * 0.85f, len * 0.48f), skinMat, w * 0.36f);
+                    tip.transform.localEulerAngles = new Vector3(14f, 0f, 0f);
+                    fingerPivots[i] = pivot;
+                }
+
+                // Polze oposable al lateral interior
+                var thumbPivot = Group("Polze Pivot", handRoot, new Vector3(-side * 0.036f, -0.003f, -0.012f));
+                thumbPivot.localEulerAngles = new Vector3(8f, -side * 24f, -side * 16f);
+                Box("Polze Falange1", thumbPivot, new Vector3(0f, 0f, 0.018f), new Vector3(0.018f, 0.016f, 0.034f), skinMat, 0.007f);
+                var thumbTip = Box("Polze Falange2", thumbPivot, new Vector3(0f, -0.003f, 0.042f), new Vector3(0.016f, 0.015f, 0.026f), skinMat, 0.006f);
+                thumbTip.transform.localEulerAngles = new Vector3(12f, 0f, 0f);
+
+                foreach (var t in handRoot.GetComponentsInChildren<Transform>(true))
+                    GameObjectUtility.SetStaticEditorFlags(t.gameObject, 0);
+
+                // Configura TrackedControllerVisual amb tots dos models i els pivots dels dits
+                var vis = handT.GetComponent<Brasa.TrackedControllerVisual>();
+                if (!vis) vis = handT.gameObject.AddComponent<Brasa.TrackedControllerVisual>();
+                vis.node = isLeft ? UnityEngine.XR.XRNode.LeftHand : UnityEngine.XR.XRNode.RightHand;
+                vis.model = ctrlRoot.gameObject;
+                vis.handModel = handRoot.gameObject;
+                vis.fingerPivots = fingerPivots;
+                vis.thumbPivot = thumbPivot;
+                vis.isHandMode = false;
+                ctrlRoot.gameObject.SetActive(false);
+                handRoot.gameObject.SetActive(false);
+                EditorUtility.SetDirty(vis);
+
+                if (isLeft) leftVis = vis; else rightVis = vis;
+            }
+
+            // Afegeix i enllaca el HandControllerModeSwitcher a l'XROrigin
+            var switcher = origin.GetComponent<Brasa.HandControllerModeSwitcher>();
+            if (!switcher) switcher = origin.gameObject.AddComponent<Brasa.HandControllerModeSwitcher>();
+            switcher.leftHandVisual = leftVis;
+            switcher.rightHandVisual = rightVis;
+            switcher.leftDirectInteractor = leftHand ? leftHand.GetComponent<XRDirectInteractor>() : null;
+            switcher.rightDirectInteractor = rightHand ? rightHand.GetComponent<XRDirectInteractor>() : null;
+            var rightTp = rightHand ? rightHand.Find("Teleport Ray Interactor") : null;
+            switcher.rightTeleportRay = rightTp ? rightTp.GetComponent<XRRayInteractor>() : null;
+            switcher.currentMode = Brasa.HandControllerModeSwitcher.VisualMode.Controller;
+            EditorUtility.SetDirty(switcher);
+            return switcher;
+        }
+
+        /// <summary>
+        /// Crea un boto dins del joc (fisic 3D + pantalla World Space) per canviar entre Mode Mando i Mode Ma VR.
+        /// Funciona apuntant amb el raig (RightHand), tocant-lo amb la ma VR, prement-lo amb Poke o amb el boto A/X del mando.
+        /// </summary>
+        public static GameObject CreateInGameModeSwitchButton(
+            Transform parent,
+            Vector3 position,
+            float yawDegrees,
+            Brasa.HandControllerModeSwitcher switcher,
+            XRInteractionManager manager,
+            bool withPedestal)
+        {
+            var root = Group("Boto Canvi Mode · Mando / Ma VR", parent, position);
+            root.localEulerAngles = new Vector3(0f, yawDegrees, 0f);
+
+            var baseMat  = AssetDatabase.LoadAssetAtPath<Material>(Root + "/Art/Materials/Powder coated charcoal.mat") ?? Mat("Powder coated charcoal", "#263333");
+            var steelMat = AssetDatabase.LoadAssetAtPath<Material>(Root + "/Art/Materials/Brushed stainless steel.mat") ?? Mat("Brushed stainless steel", "#AFBABC");
+            var goldMat  = AssetDatabase.LoadAssetAtPath<Material>(Root + "/Art/Materials/Mustard shell.mat") ?? Mat("Mustard shell", "#DDA83F");
+            var greenMat = AssetDatabase.LoadAssetAtPath<Material>(Root + "/Art/Materials/Fresh lettuce.mat") ?? Mat("Fresh lettuce", "#79A74C");
+
+            float topY = 0f;
+            if (withPedestal)
+            {
+                Box("Pedestal Canvi Mode", root, new Vector3(0f, 0.44f, 0f), new Vector3(0.42f, 0.88f, 0.38f), baseMat, 0.014f, true);
+                topY = 0.88f;
+            }
+
+            // Base de la consola del boto
+            Box("Base Consola Mode", root, new Vector3(0f, topY + 0.03f, 0f), new Vector3(0.34f, 0.06f, 0.24f), steelMat, 0.01f, true);
+
+            // Boto 3D clicable amb XRSimpleInteractable (compatible amb Default, Teleport i RayGrab per poder-lo premer sempre)
+            var btnGo = Group("Boto 3D · Canvi Mando a Ma", root, new Vector3(0f, topY + 0.075f, -0.02f)).gameObject;
+            var cap = Cylinder("Capcal Boto Mode", btnGo.transform, Vector3.zero, 0.075f, 0.042f, goldMat, 24);
+            foreach (var t in btnGo.GetComponentsInChildren<Transform>(true))
+                GameObjectUtility.SetStaticEditorFlags(t.gameObject, 0);
+
+            var col = btnGo.AddComponent<BoxCollider>();
+            col.center = Vector3.zero;
+            col.size = new Vector3(0.18f, 0.08f, 0.18f);
+
+            var simple = btnGo.AddComponent<XRSimpleInteractable>();
+            simple.interactionManager = manager;
+            simple.interactionLayers = DefaultInteractionMask | TeleportInteractionMask | RayGrabInteractionMask;
+            simple.selectMode = InteractableSelectMode.Single;
+
+            var btnScript = btnGo.AddComponent<Brasa.ModeSwitchInGameButton>();
+            btnScript.switcher = switcher;
+
+            // Retol World Space clar damunt del boto
+            Box("Marc Retol Mode", root, new Vector3(0f, topY + 0.24f, 0.08f), new Vector3(0.44f, 0.22f, 0.024f), baseMat, 0.006f, false);
+
+            var canvasGo = new GameObject("Canvas Retol Mode Mando_Ma");
+            var canvas = canvasGo.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            canvasGo.AddComponent<CanvasScaler>().dynamicPixelsPerUnit = 10f;
+            canvasGo.AddComponent<TrackedDeviceGraphicRaycaster>().checkFor3DOcclusion = false;
+
+            var cRect = canvasGo.GetComponent<RectTransform>();
+            cRect.SetParent(root, false);
+            cRect.localPosition = new Vector3(0f, topY + 0.24f, 0.065f);
+            cRect.localRotation = Quaternion.identity;
+            cRect.localScale = new Vector3(0.001f, 0.001f, 0.001f);
+            cRect.sizeDelta = new Vector2(410f, 190f);
+
+            var bgGo = new GameObject("Fons Retol");
+            bgGo.transform.SetParent(canvasGo.transform, false);
+            var bgRect = bgGo.AddComponent<RectTransform>();
+            bgRect.anchorMin = Vector2.zero; bgRect.anchorMax = Vector2.one;
+            bgRect.offsetMin = Vector2.zero; bgRect.offsetMax = Vector2.zero;
+            bgGo.AddComponent<Image>().color = new Color(0.12f, 0.16f, 0.18f, 0.96f);
+
+            var uiBtnGo = new GameObject("Boto UI Canvi Mode");
+            uiBtnGo.transform.SetParent(bgGo.transform, false);
+            var uiBtnRect = uiBtnGo.AddComponent<RectTransform>();
+            uiBtnRect.anchorMin = Vector2.zero; uiBtnRect.anchorMax = Vector2.one;
+            uiBtnRect.offsetMin = new Vector2(10f, 10f); uiBtnRect.offsetMax = new Vector2(-10f, -10f);
+            var uiBtnImg = uiBtnGo.AddComponent<Image>();
+            uiBtnImg.color = new Color(0.18f, 0.24f, 0.26f, 0.92f);
+            var uiBtn = uiBtnGo.AddComponent<Button>();
+            uiBtn.targetGraphic = uiBtnImg;
+            btnScript.uiButton = uiBtn;
+
+            var txtGo = new GameObject("Text Mode Actual");
+            txtGo.transform.SetParent(uiBtnGo.transform, false);
+            var txtRect = txtGo.AddComponent<RectTransform>();
+            txtRect.anchorMin = Vector2.zero; txtRect.anchorMax = Vector2.one;
+            txtRect.offsetMin = new Vector2(8f, 8f); txtRect.offsetMax = new Vector2(-8f, -8f);
+            var txt = txtGo.AddComponent<Text>();
+            txt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            txt.fontSize = 24;
+            txt.fontStyle = FontStyle.Bold;
+            txt.alignment = TextAnchor.MiddleCenter;
+            txt.color = new Color(0.97f, 0.94f, 0.86f);
+            txt.text = "MODE ACTUAL: MANDO\n(Teletransport)\nPrem per passar a MÀ VR";
+
+            if (switcher)
+            {
+                switcher.toggleButtonRenderer = cap.GetComponent<MeshRenderer>();
+                switcher.controllerModeMat = goldMat;
+                switcher.handModeMat = greenMat;
+                switcher.modeLabelText = txt;
+                EditorUtility.SetDirty(switcher);
+            }
+
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+                GameObjectUtility.SetStaticEditorFlags(t.gameObject, 0);
+
+            EditorUtility.SetDirty(simple);
+            EditorUtility.SetDirty(btnScript);
+            return root.gameObject;
         }
 
         internal static XRInteractionManager EnsureInteractionManager()
@@ -841,6 +1106,19 @@ namespace Brasa.Editor
             // Configura nomes el teletransport oficial XRI (SENSE moviment continu, SENSE gir artificial, SENSE vinyeta)
             ConfigureOfficialXRLocomotion(origin, null, null, includeContinuousMoveTurnAndVignette: false);
             AttachXRGrabInteractors(origin,null,null);
+            var modeSwitcher = RebuildControllerAndHandVisuals(origin, null, null);
+
+            // Assegura EventSystem amb XRUIInputModule per poder clicar el boto de canvi Mando/Ma
+            if (!UnityEngine.Object.FindFirstObjectByType<EventSystem>())
+            {
+                var esGo = new GameObject("EventSystem · XR UI");
+                esGo.AddComponent<EventSystem>();
+                esGo.AddComponent<XRUIInputModule>();
+            }
+
+            // Elimina qualsevol boto fisic anterior del taulell (el canvi Mando <-> Ma es fa amb el boto B / Y del mando)
+            var oldSwitchBtn = GameObject.Find("Boto Canvi Mode · Mando / Ma VR");
+            if (oldSwitchBtn) UnityEngine.Object.DestroyImmediate(oldSwitchBtn);
 
             var teleportProvider = origin.GetComponent<TeleportationProvider>();
 

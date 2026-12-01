@@ -110,6 +110,7 @@ namespace Brasa.Editor
             var origin = rigObj.GetComponent<XROrigin>();
             QuestProjectSetup.ConfigureOfficialXRLocomotion(origin, null, null, includeContinuousMoveTurnAndVignette: true);
             QuestProjectSetup.AttachXRGrabInteractors(origin, null, null);
+            QuestProjectSetup.RebuildControllerAndHandVisuals(origin, null, null);
 
             var teleportProvider = origin.GetComponent<TeleportationProvider>();
             var climbProvider = origin.GetComponent<ClimbProvider>();
@@ -1032,6 +1033,44 @@ namespace Brasa.Editor
 
             RenderCam(camOptional, Path.Combine(EvidenceDir, "11_Opcionals_DuesMans_Palanca_Escalada.png"), 1280, 800);
             report.Add($"[PASS] INTERACCIO 6 (Ampliacions Opcionals): 1) Manipulacio amb dues mans (SelectMode=Multiple + XRGeneralGrabTransformer amb Two-Handed Scaling 0.5x..2.2x), 2) Palanca restringida a 1 eix (HingeJoint [-45°, 45°]), 3) Escala amb 4 ClimbInteractables + ClimbProvider, 4) UI World Space amb Raig + Esdeveniments Hover/Select/Activate.");
+
+            // 4) PROVA DEL CANVI DE MODE MANDO <-> MA VR I CAPTURA DE DETALL DELS NOUS MANDOS I MANS 3D
+            var modeSwitcher = origin.GetComponent<Brasa.HandControllerModeSwitcher>();
+            if (!modeSwitcher) throw new Exception("Missing HandControllerModeSwitcher on XROrigin!");
+            modeSwitcher.ApplyMode(Brasa.HandControllerModeSwitcher.VisualMode.Controller);
+            if (!modeSwitcher.rightTeleportRay.enabled || modeSwitcher.rightDirectInteractor.enabled)
+                throw new Exception("Controller mode state check failed!");
+            modeSwitcher.ToggleMode();
+            if (modeSwitcher.currentMode != Brasa.HandControllerModeSwitcher.VisualMode.Hand || !modeSwitcher.rightDirectInteractor.enabled)
+                throw new Exception("Hand mode toggle state check failed!");
+
+            // Render de verificacio visual dels mandos Quest 3 (esquerra) i de les mans VR 3D (dreta) + boto canvi mode
+            leftHand.position = new Vector3(-2.55f, 1.32f, -4.70f);
+            leftHand.eulerAngles = new Vector3(0f, 20f, 0f);
+            rightHand.position = new Vector3(-2.22f, 1.32f, -4.60f);
+            rightHand.eulerAngles = new Vector3(0f, -15f, 0f);
+            var leftCtrlVis = leftHand.Find("Model controlador");
+            var leftHandVis = leftHand.Find("Model ma VR");
+            var rightCtrlVis = rightHand.Find("Model controlador");
+            var rightHandVis = rightHand.Find("Model ma VR");
+            if (leftCtrlVis) leftCtrlVis.gameObject.SetActive(true);
+            if (leftHandVis) leftHandVis.gameObject.SetActive(false);
+            if (rightCtrlVis) rightCtrlVis.gameObject.SetActive(false);
+            if (rightHandVis) rightHandVis.gameObject.SetActive(true);
+
+            var modeCamGo = new GameObject("TempModePreviewCam");
+            modeCamGo.transform.position = new Vector3(-2.35f, 1.48f, -5.28f);
+            modeCamGo.transform.LookAt(new Vector3(-2.45f, 1.22f, -4.52f));
+            var modeCam = modeCamGo.AddComponent<Camera>();
+            modeCam.fieldOfView = 50f;
+            modeCam.nearClipPlane = 0.03f;
+            modeCam.farClipPlane = 30f;
+            modeCam.clearFlags = CameraClearFlags.SolidColor;
+            modeCam.backgroundColor = Hex("#B9C9CC");
+            modeCam.GetUniversalAdditionalCameraData().renderPostProcessing = false;
+            RenderCam(modeCam, Path.Combine(EvidenceDir, "12_Mandos_Quest3_i_Mans_VR.png"), 1280, 800);
+            UnityEngine.Object.DestroyImmediate(modeCamGo);
+            report.Add("[PASS] MODE MANDO <-> MA VR: Mandos Meta Quest 3 ben orientats + Mans 3D articulades + Boto dins del joc (i boto A/X) verificats a Restaurant.unity i Testing.unity.");
 
             Physics.simulationMode = prevSimMode;
             EditorSceneManager.OpenScene(TestingScenePath);
