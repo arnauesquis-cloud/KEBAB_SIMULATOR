@@ -1,0 +1,97 @@
+{
+ "version": 1,
+ "space": "Unity local space of each container prefab root. Pivot = centre of the base, +Y up, width along X, length along Z. Metres.",
+ "material": "Container_SteelMatte",
+ "height": 0.1,
+ "rimWidth": 0.015,
+ "flange": 0.01,
+ "wall": 0.005,
+ "floorY": 0.006,
+ "fillTopY": 0.07500000000000001,
+ "sizes": [
+  {
+   "name": "Small",
+   "gastronorm": "GN 1/9",
+   "width": 0.108,
+   "length": 0.176,
+   "tris": 172,
+   "verts": 88,
+   "anchor": {
+    "x": 0,
+    "y": 0.006,
+    "z": 0
+   },
+   "fillTop": {
+    "x": 0,
+    "y": 0.07500000000000001,
+    "z": 0
+   },
+   "innerTop": {
+    "x": 0.078,
+    "y": 0.1,
+    "z": 0.146
+   },
+   "innerFloor": {
+    "x": 0.05575,
+    "y": 0.006,
+    "z": 0.12375
+   }
+  },
+  {
+   "name": "Medium",
+   "gastronorm": "GN 1/3",
+   "width": 0.176,
+   "length": 0.325,
+   "tris": 172,
+   "verts": 88,
+   "anchor": {
+    "x": 0,
+    "y": 0.006,
+    "z": 0
+   },
+   "fillTop": {
+    "x": 0,
+    "y": 0.07500000000000001,
+    "z": 0
+   },
+   "innerTop": {
+    "x": 0.146,
+    "y": 0.1,
+    "z": 0.295
+   },
+   "innerFloor": {
+    "x": 0.12375,
+    "y": 0.006,
+    "z": 0.27275
+   }
+  },
+  {
+   "name": "Large",
+   "gastronorm": "GN 1/2",
+   "width": 0.265,
+   "length": 0.325,
+   "tris": 172,
+   "verts": 88,
+   "anchor": {
+    "x": 0,
+    "y": 0.006,
+    "z": 0
+   },
+   "fillTop": {
+    "x": 0,
+    "y": 0.07500000000000001,
+    "z": 0
+   },
+   "innerTop": {
+    "x": 0.235,
+    "y": 0.1,
+    "z": 0.295
+   },
+   "innerFloor": {
+    "x": 0.21275,
+    "y": 0.006,
+    "z": 0.27275
+   }
+  }
+ ]
+}
