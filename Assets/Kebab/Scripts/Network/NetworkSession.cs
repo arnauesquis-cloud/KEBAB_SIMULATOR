@@ -158,11 +158,15 @@ namespace Brasa.Online
         // NGO el crida sempre que s'acaba la sessio local: ho hem demanat, el host ha tancat o no s'ha pogut connectar.
         void OnClientStopped(bool wasHost)
         {
-            string reason = network.DisconnectReason;
+            // Si el host ens ha rebutjat, aqui hi ha el seu motiu ("La partida és plena"). Els textos tecnics d'NGO no els ensenyem.
+            string reason = network.DisconnectReason ?? "";
+            if (reason.StartsWith("[")) reason = "";
+
             if (leaving) Finish("Desconnectat");
             else if (transportFailed) Finish("Error de xarxa");
-            else if (State == SessionState.Connecting) Finish($"No s'ha pogut connectar amb {Target}:{port}. {reason}");
-            else Finish("S'ha perdut la connexió amb el host. " + reason);
+            else if (reason.Length > 0) Finish(reason);
+            else if (State == SessionState.Connecting) Finish($"No s'ha pogut connectar amb {Target}:{port}");
+            else Finish("S'ha perdut la connexió amb el host");
         }
 
         void Finish(string message)
@@ -173,9 +177,17 @@ namespace Brasa.Online
 
             // Si hem arribat a jugar, els objectes poden haver quedat moguts o sense fisica. Recarregar l'escena ho deixa tot
             // com al principi. NetworkManager viu a DontDestroyOnLoad: si no el destruim, la recarrega en crearia un de duplicat.
-            if (!wasPlaying || quitting) return;
-            Destroy(gameObject);
-            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+            if (wasPlaying && !quitting) ReloadScene(gameObject);
+        }
+
+        // Estatic perque continua quan aquest objecte ja no existeix. Esperem que s'hagi destruit de veritat abans de carregar:
+        // si el NetworkManager nou naixes amb el vell encara viu, NetworkManager.Singleton acabaria sent null.
+        static async void ReloadScene(GameObject oldManager)
+        {
+            int scene = SceneManager.GetActiveScene().buildIndex;
+            Destroy(oldManager);
+            while (oldManager) await Awaitable.NextFrameAsync();
+            SceneManager.LoadScene(scene);
         }
 
         void SetState(SessionState state, string message)

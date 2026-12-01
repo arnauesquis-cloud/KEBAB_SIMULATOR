@@ -23,18 +23,28 @@ namespace Brasa.Online
 #if UNITY_EDITOR || UNITY_STANDALONE
         static bool autoStarted;
 
+        // El primer moment possible: si XRGeneralSettings no te gestor, no carrega OpenXR i el visor queda lliure per a l'altra instancia.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => autoStarted = false;
-
-        // OpenXR ja s'ha iniciat en aquest punt (AfterAssembliesLoaded); l'aturem abans de carregar l'escena.
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        static void DisableVrIfAsked()
+        static void AvoidVrIfAsked()
         {
-            if (!NoVr()) return;
-            var manager = XRGeneralSettings.Instance ? XRGeneralSettings.Instance.Manager : null;
-            if (!manager || !manager.activeLoader) return;
+            autoStarted = false;
+            if (NoVr() && XRGeneralSettings.Instance && !LoaderActive()) XRGeneralSettings.Instance.Manager = null;
+        }
+
+        // Per si en aquell moment la configuracio d'XR encara no estava carregada i OpenXR s'ha iniciat igualment.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void StopVrIfAsked()
+        {
+            if (!NoVr() || !LoaderActive()) return;
+            var manager = XRGeneralSettings.Instance.Manager;
             manager.StopSubsystems();
             manager.DeinitializeLoader();
+        }
+
+        static bool LoaderActive()
+        {
+            var settings = XRGeneralSettings.Instance;
+            return settings && settings.Manager && settings.Manager.activeLoader;
         }
 
         IEnumerator Start()

@@ -54,7 +54,8 @@ namespace Brasa.Editor
             // Desar a sobre (i no copiar l'asset) conserva el GUID de Testing_Online si ja existia.
             var scene = EditorSceneManager.OpenScene(TestingSceneBuilder.TestingScenePath, OpenSceneMode.Single);
             if (!EditorSceneManager.SaveScene(scene, ScenePath)) throw new Exception("No s'ha pogut desar " + ScenePath);
-            scene = SceneManager.GetActiveScene();
+            // NGO nomes reconeix com a "objecte de l'escena" el que hi ha en escenes de Build Settings: s'hi ha d'afegir abans.
+            EnsureInBuildSettings();
 
             var root = Group("07 · Multijugador (Netcode for GameObjects)");
             AddManager(managerPrefab);
@@ -62,14 +63,14 @@ namespace Brasa.Editor
             AddSpawnPoints(root);
             AddPcTest(root);
 
-            EditorSceneManager.MarkSceneDirty(scene);
+            int networked = AddNetworkObjects();
             EditorSceneManager.SaveScene(scene);
-            EnsureInBuildSettings();
+            SaveSceneHashes(networked);
 
             // UnityTransport fa servir sockets natius i Unity no ho detecta: sense aixo l'APK no tindria permis de xarxa.
             PlayerSettings.Android.forceInternetPermission = true;
             AssetDatabase.SaveAssets();
-            Debug.Log("BRASA_TESTING_ONLINE_OK: " + ScenePath);
+            Debug.Log($"BRASA_TESTING_ONLINE_OK: {ScenePath} objectesEnXarxa={networked}");
         }
 
         // ---------------------------------------------------------------- prefabs
@@ -272,6 +273,65 @@ namespace Brasa.Editor
             var test = Group("Proves PC (s'elimina a l'APK)", root).gameObject.AddComponent<PcTestBootstrap>();
             test.simulatorPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SimulatorPrefabPath);
             if (!test.simulatorPrefab) Debug.LogWarning("BRASA_TESTING_ONLINE: falta la mostra XR Interaction Simulator");
+        }
+
+        // ---------------------------------------------------------------- objectes en xarxa
+
+        static int AddNetworkObjects()
+        {
+            var pins = new[] { "Bitlla Fisica 01", "Bitlla Fisica 02", "Bitlla Fisica 03" }
+                .Select(name => MakeNetworked<NetworkPhysicsBody>(name).GetComponent<NetworkObject>()).ToArray();
+            MakeNetworked<NetworkGrabbable>("Cub 01");
+            MakeNetworked<NetworkGrabbable>("Cub 02");
+            MakeNetworked<NetworkGrabbable>("Cub 03").linkedBodies = pins;
+            MakeNetworked<NetworkGrabbable>("Peca Encaix");
+            return pins.Length + 4;
+        }
+
+        static T MakeNetworked<T>(string namePrefix) where T : NetworkPhysicsBody
+        {
+            // Els noms els posa TestingSceneBuilder. Si l'Arnau en canvia un, val mes fallar aqui que tenir un objecte sense xarxa.
+            var matches = UnityEngine.Object.FindObjectsByType<Rigidbody>(FindObjectsSortMode.None)
+                .Where(b => b.name.StartsWith(namePrefix, StringComparison.Ordinal)).ToArray();
+            if (matches.Length != 1) throw new Exception($"Testing.unity: esperava 1 objecte '{namePrefix}…' i n'hi ha {matches.Length}");
+            var go = matches[0].gameObject;
+            if (go.transform.parent && (go.transform.parent.lossyScale - Vector3.one).sqrMagnitude > 1e-6f)
+                throw new Exception(go.name + ": el pare te escala; XRI el treu del pare en agafar-lo i canviaria de mida");
+
+            var networkObject = go.AddComponent<NetworkObject>();
+            networkObject.DontDestroyWithOwner = true;  // si el propietari es desconnecta, torna al servidor en lloc de desapareixer
+            networkObject.AutoObjectParentSync = false; // XRI el treu del pare en agafar-lo i NGO ho tractaria com un error
+
+            var sync = go.AddComponent<NetworkTransform>();
+            sync.AuthorityMode = NetworkTransform.AuthorityModes.Owner;
+            sync.InLocalSpace = false; // el pare pot ser diferent a cada visor mentre esta agafat
+            sync.SyncScaleX = sync.SyncScaleY = sync.SyncScaleZ = false;
+            sync.Interpolate = true;
+            sync.UseQuaternionSynchronization = true; // amb angles d'Euler un objecte que gira fa salts
+            sync.PositionThreshold = .001f;
+            sync.RotAngleThreshold = .2f;
+
+            var body = go.AddComponent<NetworkRigidbody>();
+            body.UseRigidBodyForMotion = false;
+            body.AutoUpdateKinematicState = false; // ho decideix NetworkPhysicsBody
+
+            // L'ultim, perque en canviar de propietari NetworkRigidbody s'actualitzi abans.
+            return go.AddComponent<T>();
+        }
+
+        // Com amb els prefabs: l'identificador de xarxa d'un objecte d'escena nomes existeix quan l'escena ja s'ha desat.
+        static void SaveSceneHashes(int expected)
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var all = UnityEngine.Object.FindObjectsByType<NetworkObject>(FindObjectsSortMode.None);
+            foreach (var networkObject in all) RecalculateHash(networkObject);
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+
+            int unique = all.Select(NetworkHash).Where(h => h != 0).Distinct().Count();
+            if (all.Length != expected || unique != expected)
+                throw new Exception($"Objectes en xarxa: esperats {expected}, trobats {all.Length}, amb hash unic {unique}");
+            if (all.Any(o => !o.InScenePlaced)) throw new Exception("Hi ha objectes que NGO no reconeix com a propis de l'escena");
         }
 
         static void EnsureInBuildSettings()
