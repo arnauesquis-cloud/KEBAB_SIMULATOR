@@ -257,6 +257,10 @@ namespace Brasa.Editor
             if (!ok) errors.Add(prefab.name + " not in a valid " + expected + " state");
         }
 
+        // Cada tros es formata per separat: unir cadenes interpolades amb '+' dona un string i Invariant() no l'accepta (CS1503).
+        // Invariant fa servir '.' com a separador decimal, sigui quin sigui l'idioma del PC.
+        static string Inv(System.FormattableString s) => System.FormattableString.Invariant(s);
+
         static void Report(GameObject flatPrefab, GameObject rolledPrefab, Mesh flatMesh, Mesh flatCollision, Mesh rolledMesh, List<string> errors)
         {
             var fb = flatMesh.bounds; var rb = rolledMesh.bounds;
@@ -264,14 +268,14 @@ namespace Brasa.Editor
             var capsule = (CapsuleCollider)c.rolledCollider;
             var tomato = AssetDatabase.LoadAssetAtPath<GameObject>(TomatoBuilder.PrefabPath);
             var tb = tomato ? tomato.GetComponent<MeshFilter>().sharedMesh.bounds.size : Vector3.zero;
-            Debug.Log(System.FormattableString.Invariant(
-                $"BRASA_BREAD_OK: flat={FlatPrefabPath} rolled={RolledPrefabPath} variant={PrefabUtility.GetPrefabAssetType(rolledPrefab)} " +
-                $"flatTris={flatMesh.triangles.Length / 3} flatSize={fb.size.x:0.###}x{fb.size.y:0.####}x{fb.size.z:0.###} surfaceRadius={c.surfaceRadius:0.###} " +
-                $"flatCollisionTris={flatCollision.triangles.Length / 3} rolledTris={rolledMesh.triangles.Length / 3} " +
-                $"doughTris={rolledMesh.GetSubMesh(0).indexCount / 3} fillingTris={rolledMesh.GetSubMesh(1).indexCount / 3} " +
-                $"rolledSize={rb.size.x:0.###}x{rb.size.y:0.###}x{rb.size.z:0.###} fillingZ={rolledMesh.GetSubMesh(1).bounds.center.z:0.###} " +
-                $"capsule=r{capsule.radius:0.###}/h{capsule.height:0.###} restHeight={c.rolledRestHeight:0.####} mass={c.body.mass} " +
-                $"tomato={tb.x:0.###}x{tb.y:0.###}x{tb.z:0.###} checks={(errors.Count == 0 ? "PASS" : "FAIL: " + string.Join("; ", errors))}"));
+            Debug.Log(
+                Inv($"BRASA_BREAD_OK: flat={FlatPrefabPath} rolled={RolledPrefabPath} variant={PrefabUtility.GetPrefabAssetType(rolledPrefab)} ") +
+                Inv($"flatTris={flatMesh.triangles.Length / 3} flatSize={fb.size.x:0.###}x{fb.size.y:0.####}x{fb.size.z:0.###} surfaceRadius={c.surfaceRadius:0.###} ") +
+                Inv($"flatCollisionTris={flatCollision.triangles.Length / 3} rolledTris={rolledMesh.triangles.Length / 3} ") +
+                Inv($"doughTris={rolledMesh.GetSubMesh(0).indexCount / 3} fillingTris={rolledMesh.GetSubMesh(1).indexCount / 3} ") +
+                Inv($"rolledSize={rb.size.x:0.###}x{rb.size.y:0.###}x{rb.size.z:0.###} fillingZ={rolledMesh.GetSubMesh(1).bounds.center.z:0.###} ") +
+                Inv($"capsule=r{capsule.radius:0.###}/h{capsule.height:0.###} restHeight={c.rolledRestHeight:0.####} mass={c.body.mass} ") +
+                Inv($"tomato={tb.x:0.###}x{tb.y:0.###}x{tb.z:0.###} checks={(errors.Count == 0 ? "PASS" : "FAIL: " + string.Join("; ", errors))}"));
         }
 
         // ---------------------------------------------------------------- previews
