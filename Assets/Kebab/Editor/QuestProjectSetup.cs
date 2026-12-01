@@ -253,8 +253,12 @@ namespace Brasa.Editor
             teleportProvider.delayTime = 0f;
             EditorUtility.SetDirty(teleportProvider);
 
-            // 4. XRRayInteractors dedicats a Teleport a cada comandament (InteractionLayerMask = Teleport)
-            ConfigureTeleportRayInteractor(leftHand, "LeftHand", InteractorHandedness.Left, manager, inputAsset);
+            // 4. XRRayInteractor dedicat a Teleport nomes a una ma (RightHand, InteractionLayerMask = Teleport)
+            if (leftHand)
+            {
+                var oldLeftTp = leftHand.Find("Teleport Ray Interactor");
+                if (oldLeftTp) UnityEngine.Object.DestroyImmediate(oldLeftTp.gameObject);
+            }
             ConfigureTeleportRayInteractor(rightHand, "RightHand", InteractorHandedness.Right, manager, inputAsset);
 
             if (!includeContinuousMoveTurnAndVignette)

@@ -1,7 +1,7 @@
 ================================================================================
 ACTIVITATS PRACTIQUES VR: SISTEMES DE LOCOMOCIO I D'INTERACCIO AMB OBJECTES
 Projecte: BRASA - Kebab Restaurant VR | Autors: Arnau Esquis i Zoran
-Data d'execucio i verificacio: 2026-11-29 21:30
+Data d'execucio i verificacio: 2026-12-01 18:36
 ================================================================================
 [PASS] Restaurant.unity (Joc principal): Nomes Teletransport Oficial XRI actiu (1 TeleportationArea + 4 TeleportationAnchors). Sense moviment continu ni gir artificial.
 [PASS] LOCOMOCIO 1-4: 3 Plataformes, 3 Rampes, 4 Obstacles, Porta HingeJoint, Trampoli Elastic, ContinuousMove (2,65 m/s) + TunnelingVignette, SnapTurn (45°), ContinuousTurn (60°/s), 4 TeleportationAreas i 4 TeleportationAnchors.

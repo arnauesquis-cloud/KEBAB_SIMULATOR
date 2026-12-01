@@ -845,7 +845,7 @@ namespace Brasa.Editor
             var trampoline = UnityEngine.Object.FindFirstObjectByType<Brasa.ElasticTrampolinePlatform>();
 
             if (!manager || !origin || !mediator || !bodyTransformer || !charController || !continuousMove ||
-                !snapTurn || !continuousTurn || !teleportProvider || !vignette || rayInteractors.Length < 4 ||
+                !snapTurn || !continuousTurn || !teleportProvider || !vignette || rayInteractors.Length < 3 ||
                 pokeInteractors.Length < 2 || !socketInteractor || !simpleInteractable || climbInteractables.Length < 4)
             {
                 throw new Exception("Falten components requerits de Locomocio o d'Interaccio a Testing.unity!");
