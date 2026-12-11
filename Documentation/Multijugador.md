@@ -2,12 +2,12 @@
 
 Dos jugadors (fins a 4) a la mateixa WiFi. Un fa de **host** (servidor i jugador alhora) i l'altre s'hi **uneix per IP**.
 
-| Paquet | Versió |
-| --- | --- |
-| Netcode for GameObjects (NGO) | 2.13.2 |
-| Unity Transport | 2.7.4 |
-| Multiplayer Play Mode (només proves) | 2.0.2 |
-| XR Interaction Simulator (mostra d'XRI, només proves) | 3.3.2 |
+| Paquet                                                | Versió |
+| ----------------------------------------------------- | ------ |
+| Netcode for GameObjects (NGO)                         | 2.13.2 |
+| Unity Transport                                       | 2.7.4  |
+| Multiplayer Play Mode (només proves)                  | 2.0.2  |
+| XR Interaction Simulator (mostra d'XRI, només proves) | 3.3.2  |
 
 Són les versions que fixa l'editor 6000.3.24f1. NGO 3.x demana Unity 6000.7.
 
@@ -31,13 +31,13 @@ Són les versions que fixa l'editor 6000.3.24f1. NGO 3.x demana Unity 6000.7.
 
 ### Què se sincronitza
 
-| Es veu als dos visors | És local de cada visor |
-| --- | --- |
-| Cap i mans de cada jugador | XR Origin, càmera, teletransport, vinyeta |
-| Cub 01, Cub 02 i Cub 03 | Color del Cub 03 (hover / agafat) |
-| Peça del receptacle | Botó i llum, pantalla Poke i tòtem |
-| Les 3 bitlles | Porta, palanca, trampolí, escala i objecte de dues mans |
-| | Pa, salses i carn · dits animats · veu |
+| Es veu als dos visors      | És local de cada visor                                  |
+| -------------------------- | ------------------------------------------------------- |
+| Cap i mans de cada jugador | XR Origin, càmera, teletransport, vinyeta               |
+| Cub 01, Cub 02 i Cub 03    | Color del Cub 03 (hover / agafat)                       |
+| Peça del receptacle        | Botó i llum, pantalla Poke i tòtem                      |
+| Les 3 bitlles              | Porta, palanca, trampolí, escala i objecte de dues mans |
+|                            | Pa, salses i carn · dits animats · veu                  |
 
 ### Scripts (`Assets/Kebab/Scripts/Network/`)
 
@@ -83,7 +83,7 @@ L'escena i els prefabs els crea `BRASA → 14`. **`Testing.unity` no es modifica
 
 ### A · Dos Quest
 
-1. Els dos amb el **mateix commit**: `BRASA → 15 · Crear APK multijugador` (surt a `Builds/Quest3/BrasaOnline.apk`). Té el mateix identificador que el joc i **el substitueix al visor**. La build deixa Unity en plataforma Android; per tornar a Windows: *File → Build Profiles → Windows → Switch Platform*.
+1. Els dos amb el **mateix commit**: `BRASA → 15 · Crear APK multijugador (surt a `Builds/Quest3/BrasaOnline.apk`). Té el mateix identificador que el joc i **el substitueix al visor**. La build deixa Unity en plataforma Android; per tornar a Windows: *File → Build Profiles → Windows → Switch Platform*.
 2. Instal·la'l als dos visors: `adb install -r Builds/Quest3/BrasaOnline.apk`.
 3. Els dos a la mateixa WiFi.
 4. Al primer: panell → **HOST**. Dicta la IP que hi surt.
