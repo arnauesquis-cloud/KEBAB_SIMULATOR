@@ -7,7 +7,16 @@
 3. Obre `Assets/Kebab/Scenes/Restaurant.unity` a Unity i prem **Play**.
 4. Comprova que el cap mou la càmera i que els dos comandaments apareixen quan estan seguits. La càmera arrenca al passadís d'entrada, a escala real.
 
-El projecte ja té el loader OpenXR activat per a Windows. Quest Link no necessita el mòdul Android. Per moure el punt inicial abans de Play, canvia la posició de `XR Origin · Quest 3 · nomes tracking` a la Hierarchy. No s'han afegit controls de locomoció.
+El projecte ja té el loader OpenXR activat per a Windows. Quest Link no necessita el mòdul Android. Per moure el punt inicial abans de Play, canvia la posició de l'`XR Origin` a la Hierarchy.
+
+## Controls del restaurant
+
+- **Agafar i deixar anar.** Acosta qualsevol comandament a l'objecte o apunta-hi fins que vegis el raig blau. Mantén premut el **grip lateral** per agafar-lo i deixa'l anar per soltar-lo.
+- **Girar la vista.** Inclina el **joystick dret** a l'esquerra o la dreta per girar en passos de 30°.
+- **Teletransportar-se.** Mantén **A** al comandament dret, apunta a terra o al cercle d'una estació i deixa anar el botó quan el raig sigui verd.
+- **Tallar carn.** Agafa el tallador amb el **grip lateral**. Mantén el **gallet frontal** mentre acostes la fulla al rostidor. Recull la ració del plat amb el grip i deixa espai per a la següent.
+- **Muntar el kebab.** Al taulell de la cuina, agafa una truita del dispensador amb el grip i deixa-la anar sobre el plat fix. Hi pots encaixar una ració de vedella o pollastre tallada al rostidor.
+- **Canviar l'aspecte.** Prem **B** o **Y** per alternar entre el model de comandament i la mà animada. Els controls funcionen amb els dos models.
 
 ## Opció B · APK autònom al visor
 
@@ -56,8 +65,6 @@ No és una configuració de publicació a la botiga. No conté credencials, App 
 - El punt d'entrada està lliure de mobiliari.
 - La il·luminació es veu correctament i no hi ha materials magenta.
 - El rendiment es mesura al visor amb Unity Profiler; no s'afirma cap taxa de fotogrames sense aquesta prova.
-
-Per veure zones llunyanes durant aquesta fase de modelatge, canvia el punt inicial del rig a Unity. El recorregut complet amb locomoció s'ha deixat per a la fase de joc.
 
 ## Fonts tècniques
 

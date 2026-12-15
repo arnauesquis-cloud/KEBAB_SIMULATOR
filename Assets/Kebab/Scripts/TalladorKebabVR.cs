@@ -1,19 +1,21 @@
 using UnityEngine;
 using UnityEngine.XR.Interaction.Toolkit;
+using UnityEngine.XR.Interaction.Toolkit.Inputs.Haptics;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
+using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 namespace Brasa
 {
     /// <summary>
-    /// Comportament bàsic del tallador elèctric de kebab en VR:
-    /// quan el jugador l'agafa pel mànec i prem el gallet (Activate), la fulla circular gira
-    /// i el gatell vermell s'enfonsa lleugerament.
+    /// Acciona la fulla i talla una ració quan toca un rostidor amb el motor encès.
     /// </summary>
     public sealed class TalladorKebabVR : MonoBehaviour
     {
         [Header("Peces mòbils del tallador")]
         public Transform fullaCircular;
         public Transform gatell;
+        public Transform caraDeTall;
+        public DonerMeatStation[] rostidors;
 
         [Header("Velocitat de gir (graus per segon)")]
         public float velocitatGir = 1800f;
@@ -21,6 +23,10 @@ namespace Brasa
         private XRGrabInteractable grabInteractable;
         private bool enMarxa;
         private Vector3 posicioInicialGatell;
+        private HapticImpulsePlayer haptics;
+        private DonerMeatStation rostidorEnContacte;
+        private float tempsDeContacte;
+        private const float TempsPerTallar = 0.18f;
 
         void Awake()
         {
@@ -57,9 +63,43 @@ namespace Brasa
             }
         }
 
+        void FixedUpdate()
+        {
+            if (!enMarxa || !caraDeTall || rostidors == null)
+                return;
+
+            foreach (var rostidor in rostidors)
+            {
+                if (!rostidor || !rostidor.CanCutAt(caraDeTall))
+                    continue;
+
+                if (rostidor != rostidorEnContacte)
+                {
+                    rostidorEnContacte = rostidor;
+                    tempsDeContacte = 0f;
+                }
+
+                tempsDeContacte += Time.fixedDeltaTime;
+                if (tempsDeContacte >= TempsPerTallar)
+                {
+                    rostidor.DropPortion();
+                    tempsDeContacte = 0f;
+                    if (haptics) haptics.SendHapticImpulse(0.42f, 0.10f);
+                }
+                return;
+            }
+
+            rostidorEnContacte = null;
+            tempsDeContacte = 0f;
+        }
+
         private void EnPremreGatell(ActivateEventArgs args)
         {
+            if (args.interactorObject is not IXRSelectInteractor interactor || !grabInteractable.IsSelected(interactor))
+                return;
+
             enMarxa = true;
+            haptics = args.interactorObject.transform.GetComponentInParent<HapticImpulsePlayer>();
             if (gatell) gatell.localPosition = posicioInicialGatell + new Vector3(0f, 0f, -0.005f);
         }
 
@@ -76,6 +116,9 @@ namespace Brasa
         private void AturarMotor()
         {
             enMarxa = false;
+            haptics = null;
+            rostidorEnContacte = null;
+            tempsDeContacte = 0f;
             if (gatell) gatell.localPosition = posicioInicialGatell;
         }
     }

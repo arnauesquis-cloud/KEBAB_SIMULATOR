@@ -15,7 +15,7 @@ Projecte de realitat virtual desenvolupat amb **Unity 6.3 LTS (`6000.3.24f1`)**,
   - `com.unity.xr.core-utils`: `2.5.3`
   - `com.unity.inputsystem`: `1.20.0`
 - **Escenes del projecte:**
-  1. **[`Assets/Kebab/Scenes/Restaurant.unity`](Assets/Kebab/Scenes/Restaurant.unity) (Joc principal — Restaurant BRASA):** Utilitza **exclusivament el sistema oficial de teletransportació d'XR Interaction Toolkit** (`TeleportationProvider`, `TeleportationArea`, `TeleportationAnchor` i `XRRayInteractor`), **sense moviment continu, sense gir artificial (`Snap`/`Continuous Turn`) i sense vinyeta**, combinat amb interacció directa d'objectes (`XRDirectInteractor` + `XRGrabInteractable`) per agafar ingredients, salses, pa pita i els models 3D de carn tallada de pollastre (*pollo*) i vedella (*carne*).
+  1. **[`Assets/Kebab/Scenes/Restaurant.unity`](Assets/Kebab/Scenes/Restaurant.unity) (Joc principal — Restaurant BRASA):** Teletransport i gir de 30° amb XR Interaction Toolkit, agafada directa i a distància, i tall de racions de vedella i pollastre. [Controls i connexió de les Quest](Documentation/Quest3.md#controls-del-restaurant).
   2. **[`Assets/Kebab/Scenes/Testing.unity`](Assets/Kebab/Scenes/Testing.unity) (Escena d'experimentació — Activitats pràctiques de Sistemes de Locomoció i Sistemes d'Interacció amb Objectes):** Escena clonada i ampliada (16 × 16 m) que reuneix tots els sistemes de locomoció i les **5 estacions d'interacció amb objectes VR** (3 cubs amb diferents modalitats de *Grab* i `Movement Type`, botó virtual `XRSimpleInteractable` amb llum, interfície `World Space` amb `XRPokeInteractor`, sistema d'encaix `XRSocketInteractor` i 4 ampliacions opcionals).
 
 ![Vista general completa de l'escena Testing.unity amb Locomoció i Laboratori d'Interacció](Documentation/Sprint2_Evidencies/01_Escena_Completa_Locomocio.png)
@@ -149,6 +149,8 @@ S'han implementat **quatre de les ampliacions opcionals** proposades a l'enuncia
 ## 3. Informe de verificació automatitzada (`Testing_Report.txt`)
 
 Totes les comprovacions s'executen i verifiquen des del menú **`BRASA → 08 · Provar Sistemes de Locomoció i Interaccions + exportar evidències`** ([`Documentation/Sprint2_Evidencies/Testing_Report.txt`](Documentation/Sprint2_Evidencies/Testing_Report.txt)):
+
+Resultats desats de la pràctica de locomoció i interacció.
 
 ```text
 [PASS] Restaurant.unity (Joc principal): Nomes Teletransport Oficial XRI actiu (1 TeleportationArea + 4 TeleportationAnchors). Sense moviment continu ni gir artificial.

@@ -1091,12 +1091,12 @@ namespace Brasa.Editor
             var areas = UnityEngine.Object.FindObjectsByType<TeleportationArea>(FindObjectsSortMode.None);
             var anchors = UnityEngine.Object.FindObjectsByType<TeleportationAnchor>(FindObjectsSortMode.None);
 
-            if (!tp || cmp != null || stp != null || ctp != null || areas.Length < 1 || anchors.Length < 4)
+            if (!tp || cmp != null || !stp || !stp.enabled || ctp != null || areas.Length < 1 || anchors.Length < 4)
             {
                 throw new Exception($"Restaurant.unity locomotion config mismatch: tp={tp!=null} cmp={cmp!=null} stp={stp!=null} ctp={ctp!=null} areas={areas.Length} anchors={anchors.Length}");
             }
 
-            report.Add($"[PASS] Restaurant.unity (Joc principal): Nomes Teletransport Oficial XRI actiu ({areas.Length} TeleportationArea + {anchors.Length} TeleportationAnchors). Sense moviment continu ni gir artificial.");
+            report.Add($"[PASS] Restaurant.unity (Joc principal): Teletransport oficial XRI ({areas.Length} TeleportationArea + {anchors.Length} TeleportationAnchors) i gir de {stp.turnAmount:0} graus.");
 
             var anchorDoner = GameObject.Find("Anchor 02 · Rostidors Doner");
             Vector3 targetPos = anchorDoner ? anchorDoner.transform.position + Vector3.up * 0.02f : new Vector3(1.80f, 0.02f, 3.35f);

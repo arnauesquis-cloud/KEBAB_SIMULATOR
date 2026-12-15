@@ -756,6 +756,8 @@ namespace Brasa.Editor
             if (!File.Exists(RestaurantBuilder.ScenePath)) return;
             EditorSceneManager.OpenScene(RestaurantBuilder.ScenePath);
 
+            bool usesCuttingStations = UnityEngine.Object.FindFirstObjectByType<Brasa.DonerMeatStation>();
+
             foreach (var oldName in new[] {
                 "Carn tallada al plat · Carne",
                 "Carn tallada al plat · Pollo",
@@ -778,14 +780,14 @@ namespace Brasa.Editor
             var chickenTrayPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(Root + "/Prefabs/SlicedChickenTray.prefab");
 
             // 1. Carn acabada de tallar sobre el plat recollidor (y = 1.078) dels dos rostidors verticals
-            if (beefPilePrefab)
+            if (beefPilePrefab && !usesCuttingStations)
             {
                 var spitBeef = (GameObject)PrefabUtility.InstantiatePrefab(beefPilePrefab, kitchen);
                 spitBeef.name = "Carn tallada al plat · Carne";
                 spitBeef.transform.localPosition = new Vector3(1.18f, 1.078f, 4.25f);
                 spitBeef.transform.localScale = new Vector3(1.05f, 0.92f, 0.72f);
             }
-            if (chickenPilePrefab)
+            if (chickenPilePrefab && !usesCuttingStations)
             {
                 var spitChicken = (GameObject)PrefabUtility.InstantiatePrefab(chickenPilePrefab, kitchen);
                 spitChicken.name = "Carn tallada al plat · Pollo";
@@ -827,6 +829,7 @@ namespace Brasa.Editor
                 QuestProjectSetup.MakeGrabbable(portionChicken, 0.22f);
             }
 
+            if (usesCuttingStations) RestaurantGameplaySetup.ConfigureKitchen();
             EditorSceneManager.SaveScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene(), RestaurantBuilder.ScenePath);
         }
 

@@ -109,13 +109,14 @@ namespace Brasa.Editor
         {
             var settingsType = typeof(InteractionLayerMask).Assembly.GetType("UnityEngine.XR.Interaction.Toolkit.InteractionLayerSettings", false);
             if (settingsType == null) return;
-            var instanceProp = settingsType.GetProperty("Instance", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+            var instanceProp = settingsType.GetProperty("Instance",
+                BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.FlattenHierarchy);
             var settingsObj = instanceProp?.GetValue(null) as ScriptableObject;
             if (!settingsObj) return;
 
             var so = new SerializedObject(settingsObj);
             var layersProp = so.FindProperty("m_LayerNames");
-            if (layersProp != null && layersProp.isArray && layersProp.arraySize > SocketInteractionLayer)
+            if (layersProp != null && layersProp.isArray && layersProp.arraySize > Brasa.DonerMeatStation.MeatInteractionLayer)
             {
                 bool changed = false;
                 (int idx, string name)[] desired =
@@ -123,7 +124,9 @@ namespace Brasa.Editor
                     (DefaultInteractionLayer, "Default"),
                     (TeleportInteractionLayer, "Teleport"),
                     (RayGrabInteractionLayer, "RayGrab"),
-                    (SocketInteractionLayer, "SocketPiece")
+                    (SocketInteractionLayer, "SocketPiece"),
+                    (Brasa.TortillaDispenser.TortillaInteractionLayer, "KebabTortilla"),
+                    (Brasa.DonerMeatStation.MeatInteractionLayer, "KebabMeat")
                 };
                 foreach (var (idx, name) in desired)
                 {
@@ -154,8 +157,7 @@ namespace Brasa.Editor
         }
 
         /// <summary>
-        /// Crea l'XR Origin del joc principal (Restaurant.unity): nomes teletransport oficial d'XRI + Grab,
-        /// SENSE gir artificial (Snap/Continuous Turn) i SENSE moviment continu ni vinyeta.
+        /// Crea l'XR Origin amb teletransport i agafada d'XRI.
         /// </summary>
         public static void CreateRig()
         {
@@ -174,7 +176,6 @@ namespace Brasa.Editor
                 if(hand=="LeftHand")leftHand=controller;else rightHand=controller;
             }
 
-            // Configura nomes el teletransport oficial XRI i els interactors de Grab (sense moviment continu ni gir artificial)
             ConfigureOfficialXRLocomotion(origin, leftHand, rightHand, includeContinuousMoveTurnAndVignette: false);
             AttachXRGrabInteractors(origin,leftHand,rightHand);
             RebuildControllerAndHandVisuals(origin, leftHand, rightHand);
@@ -658,13 +659,13 @@ namespace Brasa.Editor
             ConfigurePokeInteractor(rightHand, "RightHand", InteractorHandedness.Right, manager);
         }
 
-        static void ConfigureDistanceGrabRayInteractor(
+        internal static XRRayInteractor ConfigureDistanceGrabRayInteractor(
             Transform hand,
             string handTag,
             InteractorHandedness handedness,
             XRInteractionManager manager)
         {
-            if (!hand) return;
+            if (!hand) return null;
             string objName = "Distance Grab Ray Interactor";
             var existing = hand.Find(objName);
             if (existing) UnityEngine.Object.DestroyImmediate(existing.gameObject);
@@ -728,6 +729,7 @@ namespace Brasa.Editor
 
             EditorUtility.SetDirty(rayInteractor);
             EditorUtility.SetDirty(lineVisual);
+            return rayInteractor;
         }
 
         static void ConfigurePokeInteractor(
@@ -1103,10 +1105,9 @@ namespace Brasa.Editor
             origin.gameObject.name="XR Origin · Quest 3 · teleport + grab";
 
             var manager = EnsureInteractionManager();
-            // Configura nomes el teletransport oficial XRI (SENSE moviment continu, SENSE gir artificial, SENSE vinyeta)
             ConfigureOfficialXRLocomotion(origin, null, null, includeContinuousMoveTurnAndVignette: false);
             AttachXRGrabInteractors(origin,null,null);
-            var modeSwitcher = RebuildControllerAndHandVisuals(origin, null, null);
+            RebuildControllerAndHandVisuals(origin, null, null);
 
             // Assegura EventSystem amb XRUIInputModule per poder clicar el boto de canvi Mando/Ma
             if (!UnityEngine.Object.FindFirstObjectByType<EventSystem>())
@@ -1157,13 +1158,15 @@ namespace Brasa.Editor
             }
 
             PrefabUtility.SaveAsPrefabAsset(origin.gameObject,Root+"/Prefabs/Quest3TrackingRig.prefab");
+            RestaurantGameplaySetup.ConfigureControls(origin);
+            RestaurantGameplaySetup.ConfigureKitchen();
             EditorSceneManager.SaveScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene(),RestaurantBuilder.ScenePath);
             AssetDatabase.SaveAssets();
             Validate();
-            Debug.Log($"BRASA_XRI_GRAB_OK: Official XRI Teleportation (Area + Anchors, no turn/continuous move) + Grab installed in Restaurant. Grabbables={grabbableCount}");
+            Debug.Log($"BRASA_XRI_GRAB_OK: Official XRI teleport, snap turn and grab installed in Restaurant. Grabbables={grabbableCount}");
         }
 
-        static void Track(GameObject go,string position,string rotation,string state)
+        internal static void Track(GameObject go,string position,string rotation,string state)
         {
             var t=go.AddComponent<TrackedPoseDriver>();t.updateType=TrackedPoseDriver.UpdateType.UpdateAndBeforeRender;
             t.positionInput=new InputActionProperty(new InputAction("Position",InputActionType.Value,position,expectedControlType:"Vector3"));

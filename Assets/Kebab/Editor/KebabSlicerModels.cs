@@ -781,6 +781,7 @@ namespace Brasa.Editor
                 }
             }
 
+            RestaurantGameplaySetup.ConfigureKitchen();
             EditorSceneManager.SaveScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene(), RestaurantBuilder.ScenePath);
         }
 

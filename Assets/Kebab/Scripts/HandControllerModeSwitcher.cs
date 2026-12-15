@@ -1,22 +1,12 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
-using UnityEngine.XR;
-using UnityEngine.XR.Interaction.Toolkit;
-using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
-using CommonUsages = UnityEngine.XR.CommonUsages;
-using InputDevice = UnityEngine.XR.InputDevice;
 
 namespace Brasa
 {
     /// <summary>
-    /// Gestiona el canvi dins del joc entre Mode Mando (Controlador Quest 3) i Mode Ma (Ma VR 3D).
-    /// - En Mode Mando: es mostren els mandos Quest 3 ben orientats i el raig de teletransport (RightHand).
-    /// - En Mode Ma: es mostren les mans 3D animades (tanquen els dits amb el Grip/Trigger) i s'activa
-    ///   XRDirectInteractor per agafar objectes del mapa amb les mans.
-    /// Es pot canviar en qualsevol moment prement el boto A/X (primaryButton) del mando, la tecla H,
-    /// o el boto fisic/virtual dins del joc.
+    /// Canvia entre el model de comandament i la mà animada amb B/Y o H.
     /// </summary>
     public sealed class HandControllerModeSwitcher : MonoBehaviour
     {
@@ -35,6 +25,7 @@ namespace Brasa
         public XRDirectInteractor leftDirectInteractor;
         public XRDirectInteractor rightDirectInteractor;
         public XRRayInteractor rightTeleportRay;
+        public bool switchInteractionMode = true;
 
         [Header("Indicador del boto dins del joc (opcional)")]
         public MeshRenderer toggleButtonRenderer;
@@ -45,8 +36,6 @@ namespace Brasa
         private InputAction toggleLeftPrimary;
         private InputAction toggleRightPrimary;
         private InputAction keyboardToggle;
-        private bool prevLeftPrimary;
-        private bool prevRightPrimary;
 
         void Awake()
         {
@@ -115,24 +104,6 @@ namespace Brasa
             keyboardToggle.performed += _ => ToggleMode();
         }
 
-        void Update()
-        {
-            // Fallback directe via UnityEngine.XR.InputDevices (boto B / Y = secondaryButton)
-            CheckDeviceSecondaryButton(XRNode.LeftHand, ref prevLeftPrimary);
-            CheckDeviceSecondaryButton(XRNode.RightHand, ref prevRightPrimary);
-        }
-
-        void CheckDeviceSecondaryButton(XRNode node, ref bool prevPressed)
-        {
-            InputDevice dev = InputDevices.GetDeviceAtXRNode(node);
-            bool pressed = dev.isValid && dev.TryGetFeatureValue(CommonUsages.secondaryButton, out bool val) && val;
-            if (pressed && !prevPressed)
-            {
-                ToggleMode();
-            }
-            prevPressed = pressed;
-        }
-
         public void ToggleMode()
         {
             ApplyMode(currentMode == VisualMode.Controller ? VisualMode.Hand : VisualMode.Controller);
@@ -149,16 +120,16 @@ namespace Brasa
             if (leftHandVisual) leftHandVisual.SetHandMode(isHand);
             if (rightHandVisual) rightHandVisual.SetHandMode(isHand);
 
-            // En Mode Ma activem XRDirectInteractor per agafar objectes del mapa amb les mans
-            if (leftDirectInteractor) leftDirectInteractor.enabled = isHand;
-            if (rightDirectInteractor) rightDirectInteractor.enabled = isHand;
-
-            // El teletransport (nomes RightHand) s'activa en Mode Mando per evitar conflictes en agafar objectes
-            if (rightTeleportRay)
+            if (switchInteractionMode)
             {
-                rightTeleportRay.enabled = !isHand;
-                var lr = rightTeleportRay.GetComponent<LineRenderer>();
-                if (lr) lr.enabled = !isHand;
+                if (leftDirectInteractor) leftDirectInteractor.enabled = isHand;
+                if (rightDirectInteractor) rightDirectInteractor.enabled = isHand;
+                if (rightTeleportRay)
+                {
+                    rightTeleportRay.enabled = !isHand;
+                    var lr = rightTeleportRay.GetComponent<LineRenderer>();
+                    if (lr) lr.enabled = !isHand;
+                }
             }
 
             // Actualitza el boto fisic/UI dins de l'escena si existeix
